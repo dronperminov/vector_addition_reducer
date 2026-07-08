@@ -22,6 +22,7 @@ struct ReduceParameters {
     double hammingWeight;
     double matchesWeight;
     std::string strategy;
+    bool removeUnused;
 };
 
 class VectorReducer {

@@ -44,14 +44,16 @@ int VectorReducer::reduce(const ReduceParameters& parameters, std::mt19937& gene
         }
     }
 
-    if (parameters.verbose)
-        std::cout << "Additions before reducing: " << steps.size() << std::endl;
+    if (parameters.removeUnused) {
+        if (parameters.verbose)
+            std::cout << "Additions before reducing: " << steps.size() << std::endl;
 
-    removeUnused();
+        removeUnused();
 
-    if (parameters.verbose) {
-        std::cout << "Additions after reducing: " << steps.size() << std::endl;
-        std::cout << "Verification: " << (verify() ? "ok" : "fail") << std::endl;
+        if (parameters.verbose) {
+            std::cout << "Additions after reducing: " << steps.size() << std::endl;
+            std::cout << "Verification: " << (verify() ? "ok" : "fail") << std::endl;
+        }
     }
 
     return steps.size();

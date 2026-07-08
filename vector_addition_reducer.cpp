@@ -57,6 +57,7 @@ int main(int argc, char **argv) {
     parameters.matchesWeight = std::stod(parser["--matches-weight"]);
     parameters.verbose = parser.isSet("--verbose");
     parameters.strategy = parser["--select-strategy"];
+    parameters.removeUnused = true;
 
     int seed = std::stoi(parser["--seed"]);
     if (!seed)
