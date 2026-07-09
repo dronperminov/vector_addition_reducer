@@ -81,12 +81,7 @@ void VectorReducer::addCandidate(const Candidate& candidate) {
     vectors.push_back(candidate.vector);
     steps.push_back(candidate);
 
-    for (auto it = uncovered.begin(); it != uncovered.end(); ) {
-        if (isCovered(*it))
-            it = uncovered.erase(it);
-        else
-            it++;
-    }
+    uncovered.erase(candidate.vector);
 }
 
 void VectorReducer::removeUnused() {
@@ -154,8 +149,7 @@ bool VectorReducer::verify() const {
         if (step.vector != vector || vectors[dimension + i] != vector)
             return false;
 
-        if (targetSet.find(vector) != targetSet.end())
-            targetSet.erase(vector);
+        targetSet.erase(vector);
     }
 
     return targetSet.empty();

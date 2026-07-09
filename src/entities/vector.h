@@ -27,6 +27,7 @@ public:
     int maxAbs() const;
 
     std::string toKey() const;
+    size_t hash() const;
 
     friend std::ostream& operator<<(std::ostream& os, const Vector& vector);
     friend struct std::hash<Vector>;
@@ -36,21 +37,7 @@ namespace std {
     template <>
     struct hash<Vector> {
         size_t operator()(const Vector& vector) const {
-            size_t seed = 0;
-            int sign = 1;
-            bool firstNonZero = false;
-
-            for (int value : vector.values) {
-                if (!firstNonZero && value != 0) {
-                    firstNonZero = true;
-                    if (value < 0)
-                        sign = -1;
-                }
-
-                seed ^= std::hash<int>{}(value * sign) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
-            }
-
-            return seed;
+            return vector.hash();
         }
     };
 }

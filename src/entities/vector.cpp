@@ -113,6 +113,24 @@ std::string Vector::toKey() const {
     return ss.str();
 }
 
+size_t Vector::hash() const {
+    size_t h = 0;
+    int sign = 1;
+    bool firstNonZero = false;
+
+    for (int value : values) {
+        if (!firstNonZero && value != 0) {
+            firstNonZero = true;
+            if (value < 0)
+                sign = -1;
+        }
+
+        h ^= std::hash<int>{}(value * sign) + 0x9e3779b9 + (h << 6) + (h >> 2);
+    }
+
+    return h;
+}
+
 std::ostream& operator<<(std::ostream& os, const Vector& vector) {
     os << "[";
 
