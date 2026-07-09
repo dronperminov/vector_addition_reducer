@@ -68,7 +68,6 @@ void VectorReducer::initialize() {
     for (const Vector& vector : basis) {
         vectors.push_back(vector);
         pool.insert(vector);
-        pool.insert(-vector);
     }
 
     for (const Vector& target : targets)
@@ -78,7 +77,6 @@ void VectorReducer::initialize() {
 
 void VectorReducer::addCandidate(const Candidate& candidate) {
     pool.insert(candidate.vector);
-    pool.insert(-candidate.vector);
 
     vectors.push_back(candidate.vector);
     steps.push_back(candidate);
@@ -93,10 +91,8 @@ void VectorReducer::addCandidate(const Candidate& candidate) {
 
 void VectorReducer::removeUnused() {
     std::unordered_set<Vector> targetSet;
-    for (const Vector& target : targets) {
+    for (const Vector& target : targets)
         targetSet.insert(target);
-        targetSet.insert(-target);
-    }
 
     std::vector<bool> used(vectors.size(), false);
     for (int i = steps.size() - 1; i >= 0; i--) {
@@ -158,14 +154,8 @@ bool VectorReducer::verify() const {
         if (step.vector != vector || vectors[dimension + i] != vector)
             return false;
 
-        Vector inverse = -vector;
-
-        if (targetSet.find(vector) != targetSet.end()) {
+        if (targetSet.find(vector) != targetSet.end())
             targetSet.erase(vector);
-        }
-        else if (targetSet.find(inverse) != targetSet.end()) {
-            targetSet.erase(inverse);
-        }
     }
 
     return targetSet.empty();
@@ -200,9 +190,7 @@ double VectorReducer::getScore(const Vector& vector, const ReduceParameters& par
         int hamming = vector.hammingDistance(target);
         int matches = vector.matchesCount(target);
 
-        if (hamming < dimension)
-            score += (dimension - hamming) * parameters.hammingWeight;
-
+        score += (dimension - hamming) * parameters.hammingWeight;
         score += matches * parameters.matchesWeight;
     }
 

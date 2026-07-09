@@ -42,18 +42,11 @@ Vector Vector::operator-() const {
 }
 
 bool Vector::operator==(const Vector& vector) const {
-    if (dimension != vector.dimension)
-        return false;
-
-    for (int i = 0; i < dimension; i++)
-        if (values[i] != vector.values[i])
-            return false;
-
-    return true;
+    return compare(vector);
 }
 
 bool Vector::operator!=(const Vector& vector) const {
-    return !(*this == vector);
+    return !compare(vector);
 }
 
 int Vector::compare(const Vector& vector) const {
