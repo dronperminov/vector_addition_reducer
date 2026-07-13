@@ -59,6 +59,22 @@ int VectorReducer::reduce(const ReduceParameters& parameters, std::mt19937& gene
     return steps.size();
 }
 
+int VectorReducer::reduceBruteForce(size_t maxSteps, bool verbose) {
+    initialize();
+
+    if (maxSteps < uncovered.size())
+        return -1;
+
+    size_t maxNonTarget = maxSteps - uncovered.size();
+
+    if (verbose) {
+        std::cout << "Initial uncovered: " << uncovered.size() << std::endl;
+        std::cout << "Try to brute force with " << maxNonTarget << " non target vectors" << std::endl;
+    }
+
+    return bruteForce(maxSteps, maxNonTarget);
+}
+
 void VectorReducer::initialize() {
     uncovered.clear();
     pool.clear();
@@ -193,6 +209,7 @@ double VectorReducer::getScore(const Vector& vector, const ReduceParameters& par
 
 std::vector<Candidate> VectorReducer::getCandidates(int maxAbsValue) const {
     std::vector<Candidate> candidates;
+    std::unordered_set<Vector> unique;
 
     for (size_t i = 0; i < vectors.size(); i++) {
         for (size_t j = i + 1; j < vectors.size(); j++) {
@@ -210,7 +227,11 @@ std::vector<Candidate> VectorReducer::getCandidates(int maxAbsValue) const {
                 if (maxAbsValue > 0 && candidate.vector.maxAbs() > maxAbsValue)
                     continue;
 
+                if (unique.find(candidate.vector) != unique.end())
+                    continue;
+
                 candidates.emplace_back(candidate);
+                unique.insert(candidate.vector);
             }
         }
     }
@@ -273,4 +294,35 @@ size_t VectorReducer::selectGreedyRandomCandidate(const std::vector<double> &sco
             indices.push_back(i);
 
     return uniform(generator) < 0.9 ? indices[generator() % indices.size()] : generator() % scores.size();
+}
+
+int VectorReducer::bruteForce(size_t maxSteps, size_t nonTarget) {
+    if (steps.size() > maxSteps)
+        return -1;
+
+    if (uncovered.empty())
+        return steps.size();
+
+    std::vector<Candidate> candidates = getCandidates(1);
+
+    for (const Candidate& candidate : candidates) {
+        bool isTarget = uncovered.find(candidate.vector) != uncovered.end();
+        if (!isTarget && nonTarget == 0)
+            continue;
+
+        addCandidate(candidate);
+
+        int additions = bruteForce(maxSteps, isTarget ? nonTarget : nonTarget - 1);
+        if (additions != -1)
+            return additions;
+
+        pool.erase(candidate.vector);
+        steps.pop_back();
+        vectors.pop_back();
+
+        if (isTarget)
+            uncovered.insert(candidate.vector);
+    }
+
+    return -1;
 }

@@ -42,6 +42,7 @@ public:
 
     void printTask() const;
     int reduce(const ReduceParameters& parameters, std::mt19937& generator);
+    int reduceBruteForce(size_t maxSteps, bool verbose);
 private:
     void initialize();
     void addCandidate(const Candidate& candidate);
@@ -59,4 +60,6 @@ private:
     size_t selectGreedyCandidate(const std::vector<double> &scores);
     size_t selectGreedyAlternativeCandidate(const std::vector<double> &scores, std::mt19937& generator);
     size_t selectGreedyRandomCandidate(const std::vector<double> &scores, std::mt19937& generator);
+
+    int bruteForce(size_t maxSteps, size_t nonTarget);
 };

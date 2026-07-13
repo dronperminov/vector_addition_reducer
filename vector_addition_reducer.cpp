@@ -43,6 +43,7 @@ int main(int argc, char **argv) {
     parser.add("--print-task", ArgType::Flag, "Print readed task");
     parser.add("--verbose", "-v", ArgType::Flag, "Print verbose info during reducing");
     parser.add("--seed", ArgType::Natural, "Random seed, 0 uses time-based seed", "0");
+    parser.add("--try-brute-force", ArgType::Flag, "Try bruteforce search after heuristic reducing");
 
     if (!parser.parse(argc, argv))
         return -1;
@@ -94,6 +95,24 @@ int main(int argc, char **argv) {
 
     std::cout << std::endl;
     std::cout << "Additions: " << additions << std::endl;
+    std::cout << "Elapsed time: " << seconds << " seconds" << std::endl;
+
+    if (!parser.isSet("--try-brute-force"))
+        return 0;
+
+    startTime = std::chrono::high_resolution_clock::now();
+    int additionsBruteforce = reducer.reduceBruteForce(additions - 1, parameters.verbose);
+    endTime = std::chrono::high_resolution_clock::now();
+    seconds = std::chrono::duration_cast<std::chrono::milliseconds>(endTime - startTime).count() / 1000.0;
+
+    std::cout << std::endl;
+    if (additionsBruteforce == -1) {
+        std::cout << "Unable to reduce more with bruteforce" << std::endl;
+    }
+    else {
+        std::cout << "Additions after brute force: " << additions << std::endl;
+    }
+
     std::cout << "Elapsed time: " << seconds << " seconds" << std::endl;
     return 0;
 }
