@@ -11,10 +11,16 @@ void VectorReducer::setTargets(const std::vector<std::vector<int>>& newTargets) 
     basis.clear();
 
     for (const auto& target : newTargets)
-        targets.emplace_back(Vector(target));
+        targets.insert(Vector(target));
 
-    for (int i = 0; i < dimension; i++)
+    for (int i = 0; i < dimension; i++) {
         basis.emplace_back(Vector(dimension, i));
+        targets.erase(basis[i]);
+    }
+}
+
+int VectorReducer::getTargetsCount() const {
+    return targets.size();
 }
 
 void VectorReducer::printTask() const {
@@ -87,8 +93,7 @@ void VectorReducer::initialize() {
     }
 
     for (const Vector& target : targets)
-        if (!isCovered(target))
-            uncovered.insert(target);
+        uncovered.insert(target);
 }
 
 void VectorReducer::addCandidate(const Candidate& candidate) {
@@ -148,12 +153,7 @@ void VectorReducer::removeUnused() {
 }
 
 bool VectorReducer::verify() const {
-    std::unordered_set<Vector> targetSet;
-    for (const Vector& target : targets)
-        targetSet.insert(target);
-
-    for (const Vector& vector : basis)
-        targetSet.erase(vector);
+    std::unordered_set<Vector> targetSet = targets;
 
     for (size_t i = 0; i < steps.size(); i++) {
         const Candidate& step = steps[i];
@@ -169,10 +169,6 @@ bool VectorReducer::verify() const {
     }
 
     return targetSet.empty();
-}
-
-bool VectorReducer::isCovered(const Vector& target) const {
-    return pool.find(target) != pool.end();
 }
 
 double VectorReducer::getScore(const Vector& vector, const ReduceParameters& parameters) const {

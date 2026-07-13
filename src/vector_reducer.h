@@ -27,7 +27,7 @@ struct ReduceParameters {
 
 class VectorReducer {
     int dimension;
-    std::vector<Vector> targets;
+    std::unordered_set<Vector> targets;
     std::vector<Vector> basis;
 
     std::uniform_real_distribution<double> uniform;
@@ -39,6 +39,7 @@ public:
     VectorReducer();
 
     void setTargets(const std::vector<std::vector<int>>& newTargets);
+    int getTargetsCount() const;
 
     void printTask() const;
     int reduce(const ReduceParameters& parameters, std::mt19937& generator);
@@ -48,7 +49,6 @@ private:
     void addCandidate(const Candidate& candidate);
     void removeUnused();
 
-    bool isCovered(const Vector& target) const;
     bool verify() const;
 
     double getScore(const Vector& vector, const ReduceParameters& parameters) const;
