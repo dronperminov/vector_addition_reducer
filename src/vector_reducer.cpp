@@ -39,13 +39,13 @@ int VectorReducer::reduce(const ReduceParameters& parameters, std::mt19937& gene
 
     while (!uncovered.empty()) {
         std::vector<Candidate> candidates = getCandidates(parameters.maxAbsValue);
-        std::vector<double> scores = scoreCandidates(candidates, parameters);
-        size_t imax = selectCandidate(scores, parameters.strategy, generator);
-        addCandidate(candidates[imax]);
+        scoreCandidates(candidates, parameters);
+        Candidate candidate = selectCandidate(candidates, parameters.strategy, generator);
+        addCandidate(candidate);
 
         if (parameters.verbose) {
-            std::cout << steps.size() << ": " << candidates.size() << " candidates, best score: " << scores[imax];
-            std::cout << " (v" << (dimension + steps.size() - 1) << " = v" << candidates[imax].i << (candidates[imax].sign > 0 ? " + " : " - ") << "v" << candidates[imax].j << "): " << candidates[imax].vector;
+            std::cout << steps.size() << ": " << candidates.size() << " candidates, best score: " << candidate.score;
+            std::cout << " (v" << (dimension + steps.size() - 1) << " = v" << candidate.step.i << (candidate.step.sign > 0 ? " + " : " - ") << "v" << candidate.step.j << "): " << candidate.vector;
             std::cout << ", lost: " << uncovered.size() << std::endl;
         }
     }
@@ -100,7 +100,7 @@ void VectorReducer::addCandidate(const Candidate& candidate) {
     pool.insert(candidate.vector);
 
     vectors.push_back(candidate.vector);
-    steps.push_back(candidate);
+    steps.push_back(candidate.step);
 
     uncovered.erase(candidate.vector);
 }
@@ -112,7 +112,7 @@ void VectorReducer::removeUnused() {
 
     std::vector<bool> used(vectors.size(), false);
     for (int i = steps.size() - 1; i >= 0; i--) {
-        const Candidate& step = steps[i];
+        const Step& step = steps[i];
 
         if (used[dimension + i]) {
             used[step.i] = true;
@@ -120,7 +120,7 @@ void VectorReducer::removeUnused() {
             continue;
         }
 
-        if (targetSet.find(step.vector) != targetSet.end()) {
+        if (targetSet.find(vectors[dimension + i]) != targetSet.end()) {
             used[dimension + i] = true;
             used[step.i] = true;
             used[step.j] = true;
@@ -156,51 +156,19 @@ bool VectorReducer::verify() const {
     std::unordered_set<Vector> targetSet = targets;
 
     for (size_t i = 0; i < steps.size(); i++) {
-        const Candidate& step = steps[i];
+        const Step& step = steps[i];
 
         if (step.i < 0 || step.i >= dimension + i || step.j < 0 || step.j >= dimension + i)
             return false;
 
         Vector vector = step.sign > 0 ? (vectors[step.i] + vectors[step.j]) : (vectors[step.i] - vectors[step.j]);
-        if (step.vector != vector || vectors[dimension + i] != vector)
+        if (vectors[dimension + i] != vector)
             return false;
 
         targetSet.erase(vector);
     }
 
     return targetSet.empty();
-}
-
-double VectorReducer::getScore(const Vector& vector, const ReduceParameters& parameters) const {
-    double score = 0.0;
-
-    for (const Vector& target : uncovered) {
-        if (vector.compare(target)) {
-            score += parameters.coverWeight;
-            continue;
-        }
-
-        if (parameters.oneStepWeight > 0) {
-            bool foundOneStep = false;
-            for (const Vector& v : vectors) {
-                if (target.compare(vector + v) || target.compare(vector - v)) {
-                    foundOneStep = true;
-                    break;
-                }
-            }
-
-            if (foundOneStep)
-                score += parameters.oneStepWeight;
-        }
-
-        int hamming = vector.hammingDistance(target);
-        int matches = vector.matchesCount(target);
-
-        score += (dimension - hamming) * parameters.hammingWeight;
-        score += matches * parameters.matchesWeight;
-    }
-
-    return score;
 }
 
 std::vector<Candidate> VectorReducer::getCandidates(int maxAbsValue) const {
@@ -212,8 +180,8 @@ std::vector<Candidate> VectorReducer::getCandidates(int maxAbsValue) const {
             const Vector& vi = vectors[i];
             const Vector& vj = vectors[j];
             std::vector<Candidate> vs = {
-                {i, j, 1, vi + vj}, 
-                {i, j, -1, vi - vj}
+                {{i, j, 1}, vi + vj, 0.0},
+                {{i, j, -1}, vi - vj, 0.0}
             };
 
             for (const Candidate& candidate: vs) {
@@ -235,61 +203,98 @@ std::vector<Candidate> VectorReducer::getCandidates(int maxAbsValue) const {
     return candidates;
 }
 
-std::vector<double> VectorReducer::scoreCandidates(const std::vector<Candidate>& candidates, const ReduceParameters& parameters) const {
-    std::vector<double> scores;
-    scores.reserve(candidates.size());
+void VectorReducer::scoreCandidates(std::vector<Candidate>& candidates, const ReduceParameters& parameters) const {
+    for (Candidate& candidate : candidates) {
+        candidate.score = 0.0;
 
-    for (const Candidate& candidate : candidates)
-        scores.push_back(getScore(candidate.vector, parameters));
+        for (const Vector& target : uncovered) {
+            if (candidate.vector.compare(target)) {
+                candidate.score += parameters.coverWeight;
+                continue;
+            }
 
-    return scores;
+            int hamming = candidate.vector.hammingDistance(target);
+            int matches = candidate.vector.matchesCount(target);
+
+            candidate.score += (dimension - hamming) * parameters.hammingWeight;
+            candidate.score += matches * parameters.matchesWeight;
+        }
+    }
+
+    if (parameters.oneStepWeight != 0)
+        addOneStepScores(candidates, parameters);
 }
 
-size_t VectorReducer::selectCandidate(const std::vector<double>& scores, const std::string &strategy, std::mt19937& generator) {
+void VectorReducer::addOneStepScores(std::vector<Candidate>& candidates, const ReduceParameters& parameters) const {
+    std::unordered_map<Vector, size_t> vector2index;
+
+    for (size_t i = 0; i < candidates.size(); i++)
+        vector2index[candidates[i].vector] = i;
+
+    for (const Vector& target : uncovered) {
+        std::unordered_set<int> indices;
+
+        for (const Vector& vector : vectors) {
+            auto sub = vector2index.find(target - vector);
+            if (sub != vector2index.end() && candidates[sub->second].vector != target)
+                indices.insert(sub->second);
+
+            auto add = vector2index.find(target + vector);
+            if (add != vector2index.end() && candidates[add->second].vector != target)
+                indices.insert(add->second);
+        }
+
+        for (int index : indices)
+            candidates[index].score += parameters.oneStepWeight;
+    }
+}
+
+Candidate VectorReducer::selectCandidate(const std::vector<Candidate>& candidates, const std::string &strategy, std::mt19937& generator) {
     if (strategy == "greedy-alternative")
-        return selectGreedyAlternativeCandidate(scores, generator);
+        return selectGreedyAlternativeCandidate(candidates, generator);
 
     if (strategy == "greedy-random")
-        return selectGreedyRandomCandidate(scores, generator);
+        return selectGreedyRandomCandidate(candidates, generator);
 
-    return selectGreedyCandidate(scores);
+    return selectGreedyCandidate(candidates);
 }
 
-size_t VectorReducer::selectGreedyCandidate(const std::vector<double> &scores) {
+Candidate VectorReducer::selectGreedyCandidate(const std::vector<Candidate> &candidates) {
     size_t imax = 0;
-    for (size_t i = 1; i < scores.size(); i++)
-        if (scores[i] > scores[imax])
+    for (size_t i = 1; i < candidates.size(); i++)
+        if (candidates[i].score > candidates[imax].score)
             imax = i;
 
-    return imax;
+    return candidates[imax];
 }
 
-size_t VectorReducer::selectGreedyAlternativeCandidate(const std::vector<double> &scores, std::mt19937& generator) {
+Candidate VectorReducer::selectGreedyAlternativeCandidate(const std::vector<Candidate> &candidates, std::mt19937& generator) {
     size_t imax = 0;
-    for (size_t i = 1; i < scores.size(); i++)
-        if (scores[i] > scores[imax])
-            imax = i;
-
-    std::vector<size_t> indices;
-    for (size_t i = 0; i < scores.size(); i++)
-        if (scores[i] == scores[imax])
-            indices.push_back(i);
-
-    return indices[generator() % indices.size()];
-}
-
-size_t VectorReducer::selectGreedyRandomCandidate(const std::vector<double> &scores, std::mt19937& generator) {
-    size_t imax = 0;
-    for (size_t i = 1; i < scores.size(); i++)
-        if (scores[i] > scores[imax])
+    for (size_t i = 1; i < candidates.size(); i++)
+        if (candidates[i].score > candidates[imax].score)
             imax = i;
 
     std::vector<size_t> indices;
-    for (size_t i = 0; i < scores.size(); i++)
-        if (scores[i] == scores[imax])
+    for (size_t i = 0; i < candidates.size(); i++)
+        if (candidates[i].score == candidates[imax].score)
             indices.push_back(i);
 
-    return uniform(generator) < 0.9 ? indices[generator() % indices.size()] : generator() % scores.size();
+    return candidates[indices[generator() % indices.size()]];
+}
+
+Candidate VectorReducer::selectGreedyRandomCandidate(const std::vector<Candidate> &candidates, std::mt19937& generator) {
+    size_t imax = 0;
+    for (size_t i = 1; i < candidates.size(); i++)
+        if (candidates[i].score > candidates[imax].score)
+            imax = i;
+
+    std::vector<size_t> indices;
+    for (size_t i = 0; i < candidates.size(); i++)
+        if (candidates[i].score == candidates[imax].score)
+            indices.push_back(i);
+
+    size_t index = uniform(generator) < 0.9 ? indices[generator() % indices.size()] : generator() % candidates.size();
+    return candidates[index];
 }
 
 int VectorReducer::bruteForce(size_t maxSteps, size_t nonTarget) {

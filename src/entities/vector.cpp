@@ -86,13 +86,22 @@ int Vector::hammingDistance(const Vector& vector) const {
 }
 
 int Vector::matchesCount(const Vector& vector) const {
-    int matches = 0;
+    int direct = 0;
+    int inverse = 0;
 
-    for (int i = 0; i < dimension; i++)
-        if (values[i] != 0 && values[i] == vector.values[i])
-            matches++;
+    for (int i = 0; i < dimension; i++) {
+        if (values[i] == 0)
+            continue;
 
-    return matches;
+        if (values[i] == vector.values[i]) {
+            direct++;
+        }
+        else if (values[i] == -vector.values[i]) {
+            inverse++;
+        }
+    }
+
+    return std::max(direct, inverse);
 }
 
 int Vector::maxAbs() const {

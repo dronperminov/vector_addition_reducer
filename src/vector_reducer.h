@@ -3,15 +3,21 @@
 #include <iostream>
 #include <vector>
 #include <unordered_set>
+#include <unordered_map>
 #include <random>
 
 #include "entities/vector.h"
 
-struct Candidate {
+struct Step {
     size_t i;
     size_t j;
     int sign;
+};
+
+struct Candidate {
+    Step step;
     Vector vector;
+    double score;
 };
 
 struct ReduceParameters {
@@ -34,7 +40,7 @@ class VectorReducer {
     std::unordered_set<Vector> uncovered;
     std::unordered_set<Vector> pool;
     std::vector<Vector> vectors;
-    std::vector<Candidate> steps;
+    std::vector<Step> steps;
 public:
     VectorReducer();
 
@@ -51,15 +57,14 @@ private:
 
     bool verify() const;
 
-    double getScore(const Vector& vector, const ReduceParameters& parameters) const;
-
     std::vector<Candidate> getCandidates(int maxAbsValue) const;
-    std::vector<double> scoreCandidates(const std::vector<Candidate>& candidates, const ReduceParameters& parameters) const;
+    void scoreCandidates(std::vector<Candidate>& candidates, const ReduceParameters& parameters) const;
+    void addOneStepScores(std::vector<Candidate>& candidates, const ReduceParameters& parameters) const;
 
-    size_t selectCandidate(const std::vector<double> &scores, const std::string& strategy, std::mt19937& generator);
-    size_t selectGreedyCandidate(const std::vector<double> &scores);
-    size_t selectGreedyAlternativeCandidate(const std::vector<double> &scores, std::mt19937& generator);
-    size_t selectGreedyRandomCandidate(const std::vector<double> &scores, std::mt19937& generator);
+    Candidate selectCandidate(const std::vector<Candidate>& candidates, const std::string& strategy, std::mt19937& generator);
+    Candidate selectGreedyCandidate(const std::vector<Candidate> &candidates);
+    Candidate selectGreedyAlternativeCandidate(const std::vector<Candidate> &candidates, std::mt19937& generator);
+    Candidate selectGreedyRandomCandidate(const std::vector<Candidate> &candidates, std::mt19937& generator);
 
     int bruteForce(size_t maxSteps, size_t nonTarget);
 };
